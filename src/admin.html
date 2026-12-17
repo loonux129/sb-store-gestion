@@ -1,0 +1,79 @@
+`<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>Licences</title>
+<style>
+:root{--bg:#F4F2EE;--card:#fff;--ink:#1D1B16;--mute:#6B665B;--line:#DDD8CC;--accent:#E8790C;--ai:#fff;--ok:#0E7C4A;--bad:#C0392B;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#16140F;--card:#221F18;--ink:#F1EEE6;--mute:#A8A294;--line:#3A362B;--accent:#F28F2D;--ai:#1A1000;--ok:#4CC38A;--bad:#FF7B6B;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.8rem;margin:8px 0 16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.row>input{flex:1;min-width:140px}
+input{font:inherit;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.p{background:var(--accent);border-color:var(--accent);color:var(--ai)}
+button.s{padding:6px 9px;font-size:.85rem}button.d{color:var(--bad)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}th{white-space:nowrap}
+code{font-size:.95rem;letter-spacing:.04em;white-space:nowrap}
+.b{display:inline-block;padding:2px 9px;border-radius:99px;font-weight:600;font-size:.82rem;border:1px solid currentColor}
+.active{color:var(--ok)}.revoked,.expired{color:var(--bad)}
+.act{display:flex;gap:6px;flex-wrap:nowrap}
+#msg{min-height:1.4em;font-weight:600;margin:6px 0 12px}#msg.e{color:var(--bad)}#msg.o{color:var(--ok)}
+.hide{display:none}
+</style></head><body><main>
+<h1>Licences</h1>
+<div class="row"><input id="code" type="password" placeholder="Code admin" autocomplete="current-password" aria-label="Code admin"><button id="login" class="p" type="button">Connexion</button></div>
+<p id="msg" role="status"></p>
+<div id="panel" class="hide">
+  <div class="row">
+    <input id="client" type="text" placeholder="Nom du client" aria-label="Nom du client">
+    <input id="days" type="number" min="1" placeholder="Jours d’essai (vide = permanent)" aria-label="Jours d’essai">
+    <input id="max" type="number" min="1" max="50" value="1" placeholder="Appareils" aria-label="Appareils" style="max-width:130px">
+    <button id="create" class="p" type="button">Créer une clé</button>
+  </div>
+  <div class="row"><input id="q" type="text" placeholder="Filtrer par nom ou clé" aria-label="Filtrer"></div>
+  <div class="scroll"><table><thead><tr><th>Clé</th><th>Client</th><th>État</th><th>Appareils</th><th>Expire</th><th>Dernière vérif.</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dt=t=>new Date(t).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"});
+const LAB={active:"Actif",revoked:"Révoquée",expired:"Expirée"};
+let code="",items=[];
+try{code=sessionStorage.getItem("ac")||"";}catch(x){}
+function msg(t,c){const m=$("msg");m.textContent=t;m.className=c||"";}
+async function api(path,body){
+  const r=await fetch("/api/admin/"+path,{method:body?"POST":"GET",headers:{"x-admin":code,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error||"Erreur.");e.status=r.status;throw e;}
+  return j;
+}
+async function load(){items=(await api("list")).items;$("panel").classList.remove("hide");render();}
+function render(){
+  const q=$("q").value.trim().toLowerCase();
+  const rows=items.filter(i=>!q||(i.key+" "+i.client).toLowerCase().includes(q));
+  $("rows").innerHTML=rows.length?rows.map(i=>{
+    const exp=i.expires?dt(i.expires):(i.days?"Dès la 1re ouverture ("+i.days+" j)":"Permanent");
+    return '<tr><td><code>'+esc(i.key)+'</code> <button class="s" data-a="copy" data-k="'+esc(i.key)+'" type="button">Copier</button></td><td>'+esc(i.client)+'</td><td><span class="b '+i.state+'">'+LAB[i.state]+'</span></td><td>'+i.devs+" / "+i.max+'</td><td>'+exp+'</td><td>'+(i.last?dt(i.last):"Jamais")+'</td><td class="act"><button class="s" data-a="toggle" data-id="'+i.id+'" type="button">'+(i.active?"Révoquer":"Réactiver")+'</button><button class="s" data-a="reset" data-id="'+i.id+'" type="button">Libérer appareils</button><button class="s d" data-a="delete" data-id="'+i.id+'" type="button">Supprimer</button></td></tr>';
+  }).join(""):'<tr><td colspan="7">Aucune clé.</td></tr>';
+}
+async function run(f){try{await f();}catch(e){if(e.status===401){$("panel").classList.add("hide");try{sessionStorage.removeItem("ac");}catch(x){}}msg(e.message,"e");}}
+$("login").onclick=()=>run(async()=>{code=$("code").value.trim();await load();try{sessionStorage.setItem("ac",code);}catch(x){}msg("Connecté.","o");});
+$("code").addEventListener("keydown",e=>{if(e.key==="Enter")$("login").click();});
+$("create").onclick=()=>run(async()=>{
+  const r=await api("create",{client:$("client").value,days:$("days").value,max:$("max").value});
+  $("client").value="";$("days").value="";await load();msg("Clé créée : "+r.key,"o");
+  for(let i=0;i<10&&!items.some(x=>x.key===r.key);i++){await new Promise(z=>setTimeout(z,1500));await load();}
+});
+$("q").addEventListener("input",render);
+$("rows").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
+  if(a==="copy"){navigator.clipboard.writeText(b.dataset.k).then(()=>msg("Clé copiée.","o"),()=>msg("Copie impossible.","e"));return;}
+  if(a==="delete"&&!confirm("Supprimer cette clé définitivement ?"))return;
+  run(async()=>{await api(a,{id:b.dataset.id});await load();msg("Fait.","o");});
+});
+if(code){$("code").value=code;run(load);}
+</script></main></body></html>

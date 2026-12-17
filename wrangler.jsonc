@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sb-store-gestion",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-08",
+  "observability": {
+    "enabled": true
+  },
+  "kv_namespaces": [
+    { "binding": "LICENSES", "id": "2a6220595cf1485d8036ad2459fb8213" }
+  ],
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html"], "fallthrough": true }
+  ]
+}
